@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerenciador de Leads - Firebase Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @media print {
+            body * { visibility: hidden !important; }
+            #printContent, #printContent * { visibility: visible !important; }
+            #printContent { position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; }
+            @page { margin: 15mm !important; size: A4 !important; }
+            .print-header { text-align: center !important; margin-bottom: 20px !important; padding-bottom: 10px !important; border-bottom: 1px solid #000 !important; }
+            .print-header h1 { font-size: 16px !important; font-weight: bold !important; margin: 0 0 8px 0 !important; color: #000 !important; }
+            .print-header p { font-size: 11px !important; margin: 3px 0 !important; color: #000 !important; }
+            .print-table { width: 100% !important; border-collapse: collapse !important; margin-top: 15px !important; font-size: 9px !important; }
+            .print-table th { background-color: #f0f0f0 !important; padding: 6px 4px !important; text-align: left !important; font-weight: bold !important; border-bottom: 1px solid #000 !important; }
+            .print-table td { padding: 4px !important; text-align: left !important; font-size: 8px !important; border-bottom: 1px solid #ccc !important; }
+            .print-table tr:nth-child(even) { background-color: #f8f8f8 !important; }
+            .print-summary { margin-top: 15px !important; padding: 8px !important; background-color: #f5f5f5 !important; font-size: 10px !important; border-top: 1px solid #000 !important; }
+            .no-print { display: none !important; }
+        }
+        #printContent { display: none; }
+        #customModal { transition: opacity 0.3s ease; }
+        #customModal .modal-content { transition: transform 0.3s ease; }
+        body { background: #f5f5f5; }
+        .container { max-width: 210mm; width: 100%; margin: 20px auto; background: white; box-shadow: 0 0 10px rgba(0,0,0,0.1); padding: 15mm; box-sizing: border-box; }
+    </style>
+</head>
+<body class="bg-gray-100">
+
+    <div id="authContainer" class="min-h-screen flex items-center justify-center">
+        <div class="bg-white p-8 rounded-lg shadow-md w-full max-w-sm">
+            <h2 class="text-2xl font-bold mb-6 text-center text-gray-800">Gerenciador de Leads</h2>
+            <div class="space-y-4">
+                <input type="email" id="email" placeholder="E-mail" class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <input type="password" id="password" placeholder="Senha" class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <button onclick="login()" class="w-full bg-blue-600 text-white py-2 rounded-md hover:bg-blue-700 transition-colors">Entrar</button>
+                <p id="authError" class="text-red-500 text-sm text-center h-4"></p>
+            </div>
+        </div>
+    </div>
+
+    <div id="appContainer" class="container mx-auto px-4 py-8 hidden">
+        
+        <div class="bg-blue-900 rounded-lg shadow-md p-6 mb-6">
+            <div class="flex justify-between items-center mb-4">
+                <h1 class="text-3xl font-bold text-white">Gerenciador de Leads</h1>
+                <button onclick="logout()" class="bg-red-500 hover:bg-red-600 text-white font-medium py-2 px-4 rounded-md">Sair</button>
+            </div>
+            <div class="flex justify-center items-center flex-wrap gap-3">
+                <div class="flex items-center gap-2">
+                    <label class="text-blue-100 text-xs font-medium">De:</label>
+                    <input type="date" id="dataInicioDashboard" class="px-2 py-1 text-xs border rounded w-32">
+                </div>
+                <div class="flex items-center gap-2">
+                    <label class="text-blue-100 text-xs font-medium">Até:</label>
+                    <input type="date" id="dataFimDashboard" class="px-2 py-1 text-xs border rounded w-32">
+                </div>
+                <button id="filtrarDashboardBtn" class="bg-blue-500 hover:bg-blue-600 text-white text-xs font-medium py-1 px-3 rounded">Filtrar</button>
+                <button onclick="limparFiltrosDashboard()" class="bg-gray-500 hover:bg-gray-600 text-white text-xs font-medium py-1 px-3 rounded">Limpar</button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6 no-print">
+            <div class="bg-green-500 rounded-lg shadow-md p-4 text-white"><div class="text-center"><div class="text-4xl opacity-80 mb-2">📊</div><p class="text-sm font-medium">Total Período</p><p class="text-3xl font-bold mb-3" id="totalMes">0</p><div class="text-sm grid grid-cols-2 gap-2"><div>1ª sem: <b id="totalSem1">0</b></div><div>2ª sem: <b id="totalSem2">0</b></div><div>3ª sem: <b id="totalSem3">0</b></div><div>4ª sem: <b id="totalSem4">0</b></div></div></div></div>
+            <div class="bg-red-500 rounded-lg shadow-md p-4 text-white"><div class="text-center"><div class="text-4xl opacity-80 mb-2">🔍</div><p class="text-sm font-medium">Google Ads</p><p class="text-3xl font-bold mb-3" id="totalGoogle">0</p><div class="text-sm grid grid-cols-2 gap-2"><div>1ª sem: <b id="googleSem1">0</b></div><div>2ª sem: <b id="googleSem2">0</b></div><div>3ª sem: <b id="googleSem3">0</b></div><div>4ª sem: <b id="googleSem4">0</b></div></div></div></div>
+            <div class="bg-pink-500 rounded-lg shadow-md p-4 text-white"><div class="text-center"><div class="text-4xl opacity-80 mb-2">📷</div><p class="text-sm font-medium">Instagram</p><p class="text-3xl font-bold mb-3" id="totalInstagram">0</p><div class="text-sm grid grid-cols-2 gap-2"><div>1ª sem: <b id="instagramSem1">0</b></div><div>2ª sem: <b id="instagramSem2">0</b></div><div>3ª sem: <b id="instagramSem3">0</b></div><div>4ª sem: <b id="instagramSem4">0</b></div></div></div></div>
+            <div class="bg-blue-500 rounded-lg shadow-md p-4 text-white"><div class="text-center"><div class="text-4xl opacity-80 mb-2">📘</div><p class="text-sm font-medium">Facebook</p><p class="text-3xl font-bold mb-3" id="totalFacebook">0</p><div class="text-sm grid grid-cols-2 gap-2"><div>1ª sem: <b id="facebookSem1">0</b></div><div>2ª sem: <b id="facebookSem2">0</b></div><div>3ª sem: <b id="facebookSem3">0</b></div><div>4ª sem: <b id="facebookSem4">0</b></div></div></div></div>
+            <div class="bg-yellow-500 rounded-lg shadow-md p-4 text-white"><div class="text-center"><div class="text-4xl opacity-80 mb-2">📱</div><p class="text-sm font-medium">Outros</p><p class="text-3xl font-bold mb-3" id="totalOutros">0</p><div class="text-sm grid grid-cols-2 gap-2"><div>1ª sem: <b id="outrosSem1">0</b></div><div>2ª sem: <b id="outrosSem2">0</b></div><div>3ª sem: <b id="outrosSem3">0</b></div><div>4ª sem: <b id="outrosSem4">0</b></div></div></div></div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6 no-print">
+            <div class="bg-green-500 rounded-lg shadow-md p-4 text-white"><div class="text-center"><div class="text-4xl opacity-80 mb-2">🏢</div><p class="text-sm font-medium">Total Período</p><div class="grid grid-cols-2 gap-2 mt-3"><div class="text-center"><p class="text-xs">Tatuapé</p><p class="text-2xl font-bold" id="totalTatuape">0</p></div><div class="text-center"><p class="text-xs">Santana</p><p class="text-2xl font-bold" id="totalSantana">0</p></div></div></div></div>
+            <div class="bg-red-500 rounded-lg shadow-md p-4 text-white"><div class="text-center"><div class="text-4xl opacity-80 mb-2">🔍</div><p class="text-sm font-medium">Google Ads</p><div class="grid grid-cols-2 gap-2 mt-3"><div class="text-center"><p class="text-xs">Tatuapé</p><p class="text-2xl font-bold" id="googleTatuape">0</p></div><div class="text-center"><p class="text-xs">Santana</p><p class="text-2xl font-bold" id="googleSantana">0</p></div></div></div></div>
+            <div class="bg-pink-500 rounded-lg shadow-md p-4 text-white"><div class="text-center"><div class="text-4xl opacity-80 mb-2">📷</div><p class="text-sm font-medium">Instagram</p><div class="grid grid-cols-2 gap-2 mt-3"><div class="text-center"><p class="text-xs">Tatuapé</p><p class="text-2xl font-bold" id="instagramTatuape">0</p></div><div class="text-center"><p class="text-xs">Santana</p><p class="text-2xl font-bold" id="instagramSantana">0</p></div></div></div></div>
+            <div class="bg-blue-500 rounded-lg shadow-md p-4 text-white"><div class="text-center"><div class="text-4xl opacity-80 mb-2">📘</div><p class="text-sm font-medium">Facebook</p><div class="grid grid-cols-2 gap-2 mt-3"><div class="text-center"><p class="text-xs">Tatuapé</p><p class="text-2xl font-bold" id="facebookTatuape">0</p></div><div class="text-center"><p class="text-xs">Santana</p><p class="text-2xl font-bold" id="facebookSantana">0</p></div></div></div></div>
+            <div class="bg-yellow-500 rounded-lg shadow-md p-4 text-white"><div class="text-center"><div class="text-4xl opacity-80 mb-2">📱</div><p class="text-sm font-medium">Outros</p><div class="grid grid-cols-2 gap-2 mt-3"><div class="text-center"><p class="text-xs">Tatuapé</p><p class="text-2xl font-bold" id="outrosTatuape">0</p></div><div class="text-center"><p class="text-xs">Santana</p><p class="text-2xl font-bold" id="outrosSantana">0</p></div></div></div></div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6 no-print">
+            <h2 class="text-xl font-semibold text-gray-800 mb-4">Cadastrar Novo Lead</h2>
+            <form id="leadForm" class="space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                    <div class="md:col-span-2"><label class="block text-sm font-medium mb-2">Data</label><input type="date" id="data" class="w-full px-3 py-2 border rounded-md" required></div>
+                    <div class="md:col-span-6"><label class="block text-sm font-medium mb-2">Nome</label><input type="text" id="nome" class="w-full px-3 py-2 border rounded-md" required></div>
+                    <div class="md:col-span-4"><label class="block text-sm font-medium mb-2">Telefone</label><input type="tel" id="telefone" placeholder="5511999999999" maxlength="13" class="w-full px-3 py-2 border rounded-md" required></div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                    <div class="md:col-span-2"><label class="block text-sm font-medium mb-2">Origem</label><select id="origem" class="w-full px-3 py-2 border rounded-md" required><option value="">Selecione</option><option value="Google Ads">Google Ads</option><option value="Instagram">Instagram</option><option value="Facebook">Facebook</option><option value="Outros">Outros</option></select></div>
+                    <div class="md:col-span-3"><label class="block text-sm font-medium mb-2">Mensagem</label><select id="mensagem" class="w-full px-3 py-2 border rounded-md"><option value="">Selecione</option></select></div>
+                    <div class="md:col-span-2"><label class="block text-sm font-medium mb-2">Agendou</label><select id="agendou" class="w-full px-3 py-2 border rounded-md" onchange="toggleDataAgendamento()"><option value="false">Não</option><option value="true">Sim</option></select></div>
+                    <div class="md:col-span-3"><label class="block text-sm font-medium mb-2">Data Agendamento</label><input type="date" id="dataAgendamento" class="w-full px-3 py-2 border rounded-md"></div>
+                    <div class="md:col-span-2"><label class="block text-sm font-medium mb-2">Unidade <span id="unidadeObrigatoria" class="text-red-500 hidden">*</span></label><select id="unidade" class="w-full px-3 py-2 border rounded-md"><option value="">Selecione</option><option value="Tatuapé">Tatuapé</option><option value="Santana">Santana</option></select></div>
+                </div>
+                <div class="md:col-span-2"><label class="block text-sm font-medium mb-2">Ações Mensagem</label><div class="flex gap-1"><button type="button" onclick="adicionarMensagem()" class="text-xs bg-green-500 hover:bg-green-600 text-white px-2 py-2 rounded" title="Adicionar">+</button><button type="button" onclick="excluirMensagem()" class="text-xs bg-red-500 hover:bg-red-600 text-white px-2 py-2 rounded" title="Excluir">-</button></div></div>
+                <div class="flex gap-3 pt-4"><button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-6 rounded-md">Cadastrar Lead</button><button type="button" onclick="abrirRelatorio()" class="bg-green-600 hover:bg-green-700 text-white font-medium py-2 px-6 rounded-md">📊 Gerar Relatório</button><button type="button" onclick="abrirEstatisticas()" class="bg-purple-600 hover:bg-purple-700 text-white font-medium py-2 px-6 rounded-md">📊 Ver Estatísticas</button></div>
+            </form>
+        </div>
+
+        <div id="modalRelatorio" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50"><div class="flex items-center justify-center min-h-screen p-4"><div class="bg-white rounded-lg shadow-xl w-full max-w-6xl max-h-screen overflow-y-auto"><div class="p-6"><div class="flex justify-between items-center mb-6"><h2 class="text-2xl font-bold">Relatório de Leads</h2><button onclick="fecharRelatorio()" class="text-gray-500 text-2xl">&times;</button></div><div class="bg-gray-50 rounded-lg p-4 mb-6"><h3 class="text-lg font-semibold mb-4">Filtros</h3><div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-4 mb-4"><div><label class="block text-sm font-medium mb-1">Nome</label><input type="text" id="filtroNomeRelatorio" class="w-full px-3 py-2 border rounded-md"></div><div><label class="block text-sm font-medium mb-1">Data Inicial</label><input type="date" id="dataInicialRelatorio" class="w-full px-3 py-2 border rounded-md"></div><div><label class="block text-sm font-medium mb-1">Data Final</label><input type="date" id="dataFinalRelatorio" class="w-full px-3 py-2 border rounded-md"></div><div><label class="block text-sm font-medium mb-1">Unidade</label><select id="filtroUnidadeRelatorio" class="w-full px-3 py-2 border rounded-md"><option value="">Todas</option><option value="Tatuapé">Tatuapé</option><option value="Santana">Santana</option></select></div><div><label class="block text-sm font-medium mb-1">Origem</label><select id="filtroOrigemRelatorio" class="w-full px-3 py-2 border rounded-md"><option value="">Todas</option><option value="Google Ads">Google Ads</option><option value="Instagram">Instagram</option><option value="Facebook">Facebook</option><option value="Outros">Outros</option></select></div><div><label class="block text-sm font-medium mb-1">Mensagem</label><input type="text" id="filtroMensagemRelatorio" class="w-full px-3 py-2 border rounded-md"></div><div><label class="block text-sm font-medium mb-1">Agendou</label><select id="filtroAgendouRelatorio" class="w-full px-3 py-2 border rounded-md"><option value="">Todos</option><option value="true">Sim</option><option value="false">Não</option></select></div></div><div class="flex flex-wrap gap-3"><button onclick="filtrarRelatorio()" class="bg-blue-600 text-white font-medium py-2 px-4 rounded-md">🔍 Filtrar</button><button onclick="limparFiltrosRelatorio()" class="bg-gray-600 text-white font-medium py-2 px-4 rounded-md">🗑️ Limpar</button><button onclick="imprimirRelatorio()" class="bg-red-600 text-white font-medium py-2 px-4 rounded-md">🖨️ Imprimir</button><button onclick="exportarExcel()" class="bg-green-600 text-white font-medium py-2 px-4 rounded-md">📊 Exportar Excel</button></div></div><div class="overflow-x-auto"><p class="mb-4 text-sm">Total de leads: <b id="totalLeadsRelatorio">0</b></p><table class="min-w-full divide-y"><thead class="bg-gray-50"><tr><th class="px-4 py-3 text-left text-xs font-medium uppercase">Data</th><th class="px-4 py-3 text-left text-xs font-medium uppercase">Nome</th><th class="px-4 py-3 text-left text-xs font-medium uppercase">Telefone</th><th class="px-4 py-3 text-left text-xs font-medium uppercase">Unidade</th><th class="px-4 py-3 text-left text-xs font-medium uppercase">Mensagem</th><th class="px-4 py-3 text-left text-xs font-medium uppercase">Origem</th><th class="px-4 py-3 text-left text-xs font-medium uppercase">Agendou</th><th class="px-4 py-3 text-left text-xs font-medium uppercase">Data Agend.</th><th class="px-4 py-3 text-left text-xs font-medium uppercase no-print">Ações</th></tr></thead><tbody id="relatorioTableBody" class="bg-white divide-y"></tbody></table></div></div></div></div></div>
+
+        <div id="modalEstatisticas" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50"><div class="flex items-center justify-center min-h-screen p-4"><div class="bg-white rounded-lg shadow-xl w-full max-w-6xl max-h-screen overflow-y-auto"><div class="p-6"><div class="flex justify-between items-center mb-6"><h2 class="text-2xl font-bold">📊 Estatísticas Detalhadas</h2><button onclick="fecharEstatisticas()" class="text-gray-500 text-2xl">&times;</button></div><div class="bg-gray-50 rounded-lg p-4 mb-6"><h3 class="text-lg font-semibold mb-4">Filtros da Análise</h3><div class="flex flex-wrap items-center gap-4"><div class="flex items-center gap-2"><label class="text-sm font-medium">De:</label><input type="date" id="dataInicioEstatisticas" class="px-3 py-2 border rounded-md" onchange="atualizarEstatisticas()"></div><div class="flex items-center gap-2"><label class="text-sm font-medium">Até:</label><input type="date" id="dataFimEstatisticas" class="px-3 py-2 border rounded-md" onchange="atualizarEstatisticas()"></div><button onclick="limparFiltrosEstatisticas()" class="bg-purple-600 text-white font-medium py-2 px-4 rounded-md">🗑️ Limpar</button><button onclick="exportarRelatorioConsolidado()" class="bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-4 rounded-md">📄 Exportar Relatório Consolidado</button></div></div><div class="mb-8" id="estatisticasOrigem"></div><div class="mb-8" id="estatisticasUnidade"></div><div class="mb-8"><div class="bg-gray-50 rounded-lg p-4 mb-6"><h3 class="text-lg font-semibold mb-4">🔄 Comparativo Personalizado</h3><div class="grid grid-cols-1 md:grid-cols-2 gap-6"><div class="bg-white rounded-lg p-4 border"><h4 class="font-semibold text-blue-600 mb-3">📊 Período 1</h4><div class="grid grid-cols-2 gap-3"><div><label class="block text-sm font-medium mb-1">Mês</label><select id="mesPeriodo1" class="w-full px-3 py-2 border rounded-md" onchange="atualizarComparativo()"><option value="01">Janeiro</option><option value="02">Fevereiro</option><option value="03">Março</option><option value="04">Abril</option><option value="05">Maio</option><option value="06">Junho</option><option value="07">Julho</option><option value="08">Agosto</option><option value="09">Setembro</option><option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option></select></div><div><label class="block text-sm font-medium mb-1">Ano</label><select id="anoPeriodo1" class="w-full px-3 py-2 border rounded-md" onchange="atualizarComparativo()"></select></div></div></div><div class="bg-white rounded-lg p-4 border"><h4 class="font-semibold text-green-600 mb-3">📊 Período 2</h4><div class="grid grid-cols-2 gap-3"><div><label class="block text-sm font-medium mb-1">Mês</label><select id="mesPeriodo2" class="w-full px-3 py-2 border rounded-md" onchange="atualizarComparativo()"><option value="01">Janeiro</option><option value="02">Fevereiro</option><option value="03">Março</option><option value="04">Abril</option><option value="05">Maio</option><option value="06">Junho</option><option value="07">Julho</option><option value="08">Agosto</option><option value="09">Setembro</option><option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option></select></div><div><label class="block text-sm font-medium mb-1">Ano</label><select id="anoPeriodo2" class="w-full px-3 py-2 border rounded-md" onchange="atualizarComparativo()"></select></div></div></div></div><div class="flex justify-center mt-4"><button onclick="resetarComparativo()" class="bg-purple-600 text-white font-medium py-2 px-4 rounded-md">🔄 Resetar</button></div></div><div id="comparativoMensal"></div></div></div></div></div></div>
+
+        <div id="printContent"><div class="print-header"><h1 >RELATÓRIO DE LEADS</h1><p>Data: <span id="dataGeracaoImpressao"></span></p><p>Total: <span id="totalLeadsImpressao">0</span></p><p id="periodoImpressao"></p></div><table class="print-table" id="tabelaImpressao"><thead><tr><th>DATA</th><th>NOME</th><th>TELEFONE</th><th>UNIDADE</th><th>MENSAGEM</th><th>ORIGEM</th><th>AGENDOU</th><th>DATA AGEND.</th></tr></thead><tbody id="corpoTabelaImpressao"></tbody></table><div class="print-summary" id="resumoImpressao"></div></div>
+    
+    </div>
+
+    <div id="customModal" class="fixed inset-0 bg-black bg-opacity-60 z-[100] flex items-center justify-center p-4 hidden" style="opacity: 0;"><div class="modal-content bg-white rounded-lg shadow-xl w-full max-w-md p-6 transform scale-95"><h3 id="modalTitle" class="text-xl font-bold mb-4"></h3><div id="modalBody" class="text-gray-600 mb-6"></div><div id="modalFooter" class="flex justify-end gap-3"></div></div></div>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+    <script>
+    (function() {
+        // --- PASSO 1: INICIALIZAÇÃO DO FIREBASE ---
+        // !! IMPORTANTE !! Cole a configuração do seu projeto Firebase aqui
+        const firebaseConfig = {
+  apiKey: "AIzaSyD3s0S_J5o9lMIDtec3cGL10CrfL-Ja1hk",
+  authDomain: "gerenciador-de-lead.firebaseapp.com",
+  projectId: "gerenciador-de-lead",
+  storageBucket: "gerenciador-de-lead.firebasestorage.app",
+  messagingSenderId: "556074481354",
+  appId: "1:556074481354:web:907ca9b5fa9186a543e633"
+};
+
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        // --- VARIÁVEIS GLOBAIS DA APLICAÇÃO ---
+        let leads = [];
+        let mensagensPadrao = ['Interessado no produto', 'Solicitou orçamento'];
+        let leadsRelatorio = [];
+        let unsubLeads = null;
+        let unsubMensagens = null;
+
+        // --- LÓGICA DE AUTENTICAÇÃO E CONTROLE DE TELA ---
+        const authContainer = document.getElementById('authContainer');
+        const appContainer = document.getElementById('appContainer');
+        const authError = document.getElementById('authError');
+
+        window.login = () => {
+            authError.textContent = '';
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            if (!email || !password) {
+                authError.textContent = "Preencha e-mail e senha.";
+                return;
+            }
+            auth.signInWithEmailAndPassword(email, password)
+                .catch(error => {
+                    console.error("Erro de login:", error.code);
+                    if (error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found' || error.code === 'auth/invalid-credential') {
+                        authError.textContent = "E-mail ou senha inválidos.";
+                    } else {
+                        authError.textContent = "Ocorreu um erro. Tente novamente.";
+                    }
+                });
+        };
+
+        window.logout = () => auth.signOut();
+
+        auth.onAuthStateChanged(user => {
+            if (user) {
+                authContainer.style.display = 'none';
+                appContainer.style.display = 'block';
+                carregarDadosDoFirebase(user.uid);
+            } else {
+                authContainer.style.display = 'flex';
+                appContainer.style.display = 'none';
+                if (unsubLeads) unsubLeads();
+                if (unsubMensagens) unsubMensagens();
+            }
+        });
+
+        // --- LÓGICA DE DADOS COM FIRESTORE (TEMPO REAL) ---
+        function carregarDadosDoFirebase(userId) {
+            const leadsRef = db.collection('users').doc(userId).collection('leads').orderBy('data', 'desc');
+            unsubLeads = leadsRef.onSnapshot(snapshot => {
+                leads = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                inicializarFiltrosDashboard();
+                atualizarDashboard();
+                if (document.getElementById('modalRelatorio')?.classList.contains('hidden') === false) filtrarRelatorio();
+                if (document.getElementById('modalEstatisticas')?.classList.contains('hidden') === false) atualizarEstatisticas();
+            }, error => console.error("Erro ao carregar leads:", error));
+
+            const mensagensRef = db.collection('users').doc(userId).collection('config').doc('mensagens');
+            unsubMensagens = mensagensRef.onSnapshot(doc => {
+                if (doc.exists && doc.data().lista) {
+                    mensagensPadrao = doc.data().lista;
+                } else {
+                    mensagensRef.set({ lista: mensagensPadrao });
+                }
+                atualizarSelectMensagens();
+            });
+        }
+        
+        // --- FUNÇÕES DE CRUD (CRIAR, LER, ATUALIZAR, DELETAR) ADAPTADAS ---
+        const adicionarLead = e => {
+            e.preventDefault();
+            const userId = auth.currentUser?.uid;
+            if (!userId) return;
+
+            const agendou = document.getElementById('agendou').value === 'true';
+            const novoLead = {
+                data: document.getElementById('data').value,
+                nome: capitalizarNome(document.getElementById('nome').value),
+                telefone: formatarTelefone(document.getElementById('telefone').value),
+                unidade: document.getElementById('unidade').value,
+                mensagem: document.getElementById('mensagem').value,
+                origem: document.getElementById('origem').value,
+                agendou: agendou,
+                dataAgendamento: agendou ? document.getElementById('dataAgendamento').value : null
+            };
+
+            db.collection('users').doc(userId).collection('leads').add(novoLead)
+                .then(() => {
+                    document.getElementById('leadForm').reset();
+                    document.getElementById('data').valueAsDate = new Date();
+                    showCustomAlert("Sucesso", "Lead cadastrado na nuvem!");
+                })
+                .catch(error => showCustomAlert("Erro", "Não foi possível salvar o lead. Tente novamente."));
+        };
+
+        window.excluirLead = id => {
+            const userId = auth.currentUser?.uid;
+            if (!userId) return;
+            showCustomConfirm('Excluir Lead', 'O lead será removido permanentemente da nuvem. Deseja continuar?', () => {
+                db.collection('users').doc(userId).collection('leads').doc(id).delete();
+            });
+        };
+        
+        const salvarEdicaoLead = id => {
+            const userId = auth.currentUser?.uid;
+            if (!userId) return;
+            
+            const agendou = document.getElementById('editAgendou').value === 'true';
+            const leadAtualizado = {
+                data: document.getElementById('editData').value,
+                nome: capitalizarNome(document.getElementById('editNome').value),
+                telefone: formatarTelefone(document.getElementById('editTelefone').value),
+                unidade: document.getElementById('editUnidade').value,
+                mensagem: document.getElementById('editMensagem').value,
+                origem: document.getElementById('editOrigem').value,
+                agendou: agendou,
+                dataAgendamento: agendou ? document.getElementById('editDataAgendamento').value : null
+            };
+
+            db.collection('users').doc(userId).collection('leads').doc(id).update(leadAtualizado)
+                .then(() => {
+                    fecharModalEdicao();
+                    showCustomAlert('Sucesso', 'Lead atualizado na nuvem!');
+                });
+        };
+        
+        window.adicionarMensagem = () => {
+            const userId = auth.currentUser?.uid;
+            if (!userId) return;
+            showCustomPrompt('Adicionar Mensagem', 'Digite a nova mensagem padrão:', (novaMensagem) => {
+                const novasMensagens = [...mensagensPadrao, novaMensagem];
+                db.collection('users').doc(userId).collection('config').doc('mensagens').set({ lista: novasMensagens });
+            });
+        };
+
+        window.excluirMensagem = () => {
+            const userId = auth.currentUser?.uid;
+            if (!userId) return;
+            const mensagemSelecionada = document.getElementById('mensagem').value;
+            if (!mensagemSelecionada) {
+                showCustomAlert('Atenção', 'Selecione uma mensagem para excluir.');
+                return;
+            }
+            showCustomConfirm('Excluir Mensagem', `Tem certeza que deseja excluir: "${mensagemSelecionada}"?`, () => {
+                const novasMensagens = mensagensPadrao.filter(msg => msg !== mensagemSelecionada);
+                db.collection('users').doc(userId).collection('config').doc('mensagens').set({ lista: novasMensagens });
+            });
+        };
+
+        // --- RESTANTE DAS FUNÇÕES (UI, Filtros, Exportação, etc.) ---
+        const capitalizarNome = (nome) => nome ? nome.toLowerCase().replace(/\b\w/g, l => l.toUpperCase()) : '';
+        const formatarTelefone = (tel) => { const n = (tel || '').replace(/\D/g, ''); return n.length > 0 && !n.startsWith('55') ? '55' + n.slice(0, 11) : n.slice(0, 13); };
+        const formatarData = (data) => data ? new Date(data + 'T00:00:00').toLocaleDateString('pt-BR') : '-';
+        const getNomeMes = (mes) => ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'][parseInt(mes)-1];
+        const modalElement=document.getElementById("customModal"),modalContent=modalElement.querySelector(".modal-content"),modalTitle=document.getElementById("modalTitle"),modalBody=document.getElementById("modalBody"),modalFooter=document.getElementById("modalFooter");const showModal=()=>{modalElement.classList.remove("hidden"),setTimeout(()=>{modalElement.style.opacity="1",modalContent.style.transform="scale(1)"},10)},hideModal=()=>{modalElement.style.opacity="0",modalContent.style.transform="scale(0.95)",setTimeout(()=>{modalElement.classList.add("hidden")},300)};window.showCustomAlert=(t,e,o)=>{modalTitle.innerText=t,modalBody.innerHTML=`<p>${e}</p>`,modalFooter.innerHTML='<button id="modalOkBtn" class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-6 rounded-md">OK</button>',showModal(),document.getElementById("modalOkBtn").onclick=()=>{hideModal(),o&&o()}};window.showCustomConfirm=(t,e,o)=>{modalTitle.innerText=t,modalBody.innerHTML=`<p>${e}</p>`,modalFooter.innerHTML='<button id="modalCancelBtn" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-medium py-2 px-6 rounded-md">Cancelar</button><button id="modalConfirmBtn" class="bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-6 rounded-md">Confirmar</button>',showModal(),document.getElementById("modalConfirmBtn").onclick=()=>{hideModal(),o&&o()},document.getElementById("modalCancelBtn").onclick=hideModal};window.showCustomPrompt=(t,e,o)=>{modalTitle.innerText=t,modalBody.innerHTML=`<p class="mb-3">${e}</p><input type="text" id="modalInput" class="w-full px-3 py-2 border rounded-md">`,modalFooter.innerHTML='<button id="modalCancelBtn" class="bg-gray-300 text-gray-800 font-medium py-2 px-6 rounded-md">Cancelar</button><button id="modalConfirmBtn" class="bg-green-600 text-white font-medium py-2 px-6 rounded-md">Adicionar</button>',showModal();const n=document.getElementById("modalInput");n.focus();const l=()=>{const t=n.value;t&&t.trim()&&(hideModal(),o&&o(t.trim()))};document.getElementById("modalConfirmBtn").onclick=l,n.onkeydown=t=>{"Enter"===t.key&&l()},document.getElementById("modalCancelBtn").onclick=hideModal};const inicializarFiltrosDashboard=()=>{const t=new Date,e=new Date(t.getFullYear(),t.getMonth(),1),o=new Date(t.getFullYear(),t.getMonth()+1,0);document.getElementById("dataInicioDashboard").valueAsDate=e,document.getElementById("dataFimDashboard").valueAsDate=o},calcularSemanas=(t,e)=>{if(!t||!e)return null;const o=new Date(t),n=new Date(e),l=[],d=Math.ceil((n-o)/864e5)+1,i=Math.ceil(d/4);for(let t=0;t<4;t++){const d=new Date(o);d.setDate(o.getDate()+t*i);const a=new Date(o);a.setDate(o.getDate()+(t+1)*i-1),a>n&&a.setTime(n.getTime()),l.push({inicio:d.toISOString().split("T")[0],fim:a.toISOString().split("T")[0]})}return l};window.atualizarDashboard=()=>{const t=document.getElementById("dataInicioDashboard").value,e=document.getElementById("dataFimDashboard").value;let o=leads;t&&e&&(o=leads.filter(o=>o.data>=t&&o.data<=e));const n=(t,e)=>document.getElementById(t).textContent=e;n("totalMes",o.length),n("totalGoogle",o.filter(t=>"Google Ads"===t.origem).length),n("totalInstagram",o.filter(t=>"Instagram"===t.origem).length),n("totalFacebook",o.filter(t=>"Facebook"===t.origem).length),n("totalOutros",o.filter(t=>"Outros"===t.origem).length);const l=o.filter(t=>"Tatuapé"===t.unidade),d=o.filter(t=>"Santana"===t.unidade);n("totalTatuape",l.length),n("totalSantana",d.length),n("googleTatuape",l.filter(t=>"Google Ads"===t.origem).length),n("googleSantana",d.filter(t=>"Google Ads"===t.origem).length),n("instagramTatuape",l.filter(t=>"Instagram"===t.origem).length),n("instagramSantana",d.filter(t=>"Instagram"===t.origem).length),n("facebookTatuape",l.filter(t=>"Facebook"===t.origem).length),n("facebookSantana",d.filter(t=>"Facebook"===t.origem).length),n("outrosTatuape",l.filter(t=>"Outros"===t.origem).length),n("outrosSantana",d.filter(t=>"Outros"===t.origem).length);const i=calcularSemanas(t,e);if(i)for(let t=0;t<4;t++){const e=i[t],l=o.filter(o=>o.data>=e.inicio&&o.data<=e.fim);n(`totalSem${t+1}`,l.length),n(`googleSem${t+1}`,l.filter(t=>"Google Ads"===t.origem).length),n(`instagramSem${t+1}`,l.filter(t=>"Instagram"===t.origem).length),n(`facebookSem${t+1}`,l.filter(t=>"Facebook"===t.origem).length),n(`outrosSem${t+1}`,l.filter(t=>"Outros"===t.origem).length)}};window.limparFiltrosDashboard=()=>{document.getElementById("dataInicioDashboard").value="",document.getElementById("dataFimDashboard").value="",atualizarDashboard()};window.editarLead=t=>{const e=leads.find(e=>e.id===t);if(e){const o=`<div id="modalEdicao" class="fixed inset-0 bg-black bg-opacity-50 z-[101] flex items-center justify-center p-4"><div class="bg-white rounded-lg shadow-xl w-full max-w-2xl"><div class="p-6"><div class="flex justify-between items-center mb-6"><h3 class="text-xl font-bold">Editar Lead</h3><button onclick="fecharModalEdicao()" class="text-2xl">&times;</button></div><form id="formEdicao" class="space-y-4"><div class="grid md:grid-cols-2 gap-4"><div><label class="block text-sm">Data</label><input type="date" id="editData" value="${e.data}" class="w-full p-2 border rounded" required></div><div><label class="block text-sm">Nome</label><input type="text" id="editNome" value="${e.nome}" class="w-full p-2 border rounded" required></div></div><div class="grid md:grid-cols-3 gap-4"><div><label class="block text-sm">Telefone</label><input type="tel" id="editTelefone" value="${e.telefone}" maxlength="13" class="w-full p-2 border rounded" required></div><div><label class="block text-sm">Unidade</label><select id="editUnidade" class="w-full p-2 border rounded"><option value="Tatuapé" ${"Tatuapé"===e.unidade?"selected":""}>Tatuapé</option><option value="Santana" ${"Santana"===e.unidade?"selected":""}>Santana</option></select></div><div><label class="block text-sm">Origem</label><select id="editOrigem" class="w-full p-2 border rounded"><option value="Google Ads" ${"Google Ads"===e.origem?"selected":""}>Google Ads</option><option value="Instagram" ${"Instagram"===e.origem?"selected":""}>Instagram</option><option value="Facebook" ${"Facebook"===e.origem?"selected":""}>Facebook</option><option value="Outros" ${"Outros"===e.origem?"selected":""}>Outros</option></select></div></div><div><label class="block text-sm">Mensagem</label><select id="editMensagem" class="w-full p-2 border rounded">${mensagensPadrao.map(o=>`<option value="${o}" ${e.mensagem===o?"selected":""}>${o}</option>`).join("")}</select></div><div class="grid md:grid-cols-2 gap-4"><div><label class="block text-sm">Agendou</label><select id="editAgendou" class="w-full p-2 border rounded" onchange="toggleEditDataAgendamento()"><option value="false" ${e.agendou?"":"selected"}>Não</option><option value="true" ${e.agendou?"selected":""}>Sim</option></select></div><div id="editDataAgendamentoContainer" style="display:${e.agendou?"block":"none"};"><label class="block text-sm">Data Agendamento</label><input type="date" id="editDataAgendamento" value="${e.dataAgendamento||""}" class="w-full p-2 border rounded"></div></div><div class="flex gap-3 pt-4"><button type="submit" class="bg-blue-600 text-white font-medium py-2 px-6 rounded-md">Salvar</button><button type="button" onclick="fecharModalEdicao()" class="bg-gray-600 text-white font-medium py-2 px-6 rounded-md">Cancelar</button></div></form></div></div></div>`;document.body.insertAdjacentHTML("beforeend",o),document.getElementById("formEdicao").addEventListener("submit",e=>{e.preventDefault(),salvarEdicaoLead(t)})}};window.fecharModalEdicao=()=>{const t=document.getElementById("modalEdicao");t&&t.remove()};window.toggleDataAgendamento=()=>{const t="true"===document.getElementById("agendou").value,e=document.getElementById("dataAgendamento"),o=document.getElementById("unidade"),n=document.getElementById("unidadeObrigatoria");if(t){const t=new Date;t.setDate(t.getDate()+1),e.valueAsDate=t,o.required=!0,n.classList.remove("hidden")}else e.value="",o.required=!1,n.classList.add("hidden")};window.toggleEditDataAgendamento=()=>{const t="true"===document.getElementById("editAgendou").value,e=document.getElementById("editDataAgendamentoContainer");t?(e.style.display="block"):(e.style.display="none",document.getElementById("editDataAgendamento").value="")};const atualizarSelectMensagens=()=>{const t=document.getElementById("mensagem");t.innerHTML='<option value="">Selecione</option>',mensagensPadrao.forEach(e=>{t.innerHTML+=`<option value="${e}">${e}</option>`})};window.abrirRelatorio=()=>{leadsRelatorio=[...leads],atualizarRelatorio(),document.getElementById("modalRelatorio").classList.remove("hidden")};window.fecharRelatorio=()=>document.getElementById("modalRelatorio").classList.add("hidden");window.filtrarRelatorio=()=>{const t=document.getElementById("filtroNomeRelatorio").value.toLowerCase(),e=document.getElementById("dataInicialRelatorio").value,o=document.getElementById("dataFinalRelatorio").value,n=document.getElementById("filtroUnidadeRelatorio").value,l=document.getElementById("filtroOrigemRelatorio").value,d=document.getElementById("filtroMensagemRelatorio").value.toLowerCase(),i=document.getElementById("filtroAgendouRelatorio").value;leadsRelatorio=leads.filter(a=>(!t||a.nome.toLowerCase().includes(t))&&(!e||a.data>=e)&&(!o||a.data<=o)&&(!n||a.unidade===n)&&(!l||a.origem===l)&&(!d||a.mensagem&&a.mensagem.toLowerCase().includes(d))&&(!i||a.agendou.toString()===i)),atualizarRelatorio()};window.limparFiltrosRelatorio=()=>{document.getElementById("filtroNomeRelatorio").value="",document.getElementById("dataInicialRelatorio").value="",document.getElementById("dataFinalRelatorio").value="",document.getElementById("filtroUnidadeRelatorio").value="",document.getElementById("filtroOrigemRelatorio").value="",document.getElementById("filtroMensagemRelatorio").value="",document.getElementById("filtroAgendouRelatorio").value="",leadsRelatorio=[...leads],atualizarRelatorio()};const atualizarRelatorio=()=>{const t=document.getElementById("relatorioTableBody"),e=document.getElementById("totalLeadsRelatorio");if(t.innerHTML="",0===leadsRelatorio.length)return t.innerHTML='<tr><td colspan="9" class="text-center p-8">Nenhum lead encontrado</td></tr>',void(e.textContent="0");leadsRelatorio.forEach(e=>{t.innerHTML+=`<tr class="hover:bg-gray-50"><td class="p-3">${formatarData(e.data)}</td><td class="p-3 font-medium">${e.nome}</td><td class="p-3">${e.telefone}</td><td class="p-3">${e.unidade||"-"}</td><td class="p-3">${e.mensagem||"-"}</td><td class="p-3">${e.origem}</td><td class="p-3">${e.agendou?"Sim":"Não"}</td><td class="p-3">${formatarData(e.dataAgendamento)}</td><td class="p-3 no-print"><div class="flex gap-2"><button onclick="editarLead('${e.id}')" class="text-blue-600" title="Editar">✏️</button><button onclick="excluirLead('${e.id}')" class="text-red-600" title="Excluir">🗑️</button></div></td></tr>`}),e.textContent=leadsRelatorio.length};window.abrirEstatisticas=()=>{document.getElementById("modalEstatisticas").classList.remove("hidden"),setTimeout(()=>{const t=document.getElementById("dataInicioDashboard").value,e=document.getElementById("dataFimDashboard").value;document.getElementById("dataInicioEstatisticas").value=t,document.getElementById("dataFimEstatisticas").value=e,inicializarComparativo(),atualizarEstatisticas()},100)};window.fecharEstatisticas=()=>document.getElementById("modalEstatisticas").classList.add("hidden");window.limparFiltrosEstatisticas=()=>{document.getElementById("dataInicioEstatisticas").value="",document.getElementById("dataFimEstatisticas").value="",atualizarEstatisticas()};window.inicializarComparativo=()=>{const t=[...new Set(leads.map(t=>t.data.substring(0,4)))].sort((t,e)=>e-t);0===t.length&&t.push((new Date).getFullYear().toString());const e=document.getElementById("anoPeriodo1"),o=document.getElementById("anoPeriodo2");e.innerHTML="",o.innerHTML="",t.forEach(t=>{e.innerHTML+=`<option value="${t}">${t}</option>`,o.innerHTML+=`<option value="${t}">${t}</option>`}),resetarComparativo()};window.resetarComparativo=()=>{const t=new Date,e=t.getFullYear(),o=t.getMonth()+1,n=new Date(t.setMonth(t.getMonth()-1)),l=n.getFullYear(),d=n.getMonth()+1;document.getElementById("mesPeriodo1").value=o.toString().padStart(2,"0"),document.getElementById("anoPeriodo1").value=e.toString(),document.getElementById("mesPeriodo2").value=d.toString().padStart(2,"0"),document.getElementById("anoPeriodo2").value=l.toString(),atualizarComparativo()};window.atualizarEstatisticas=()=>{const t=document.getElementById("dataInicioEstatisticas").value,e=document.getElementById("dataFimEstatisticas").value;let o=leads;t||e?o=leads.filter(n=>(!t||n.data>=t)&&(!e||n.data<=e)):(o=leads),atualizarEstatisticasOrigem(o),atualizarEstatisticasUnidade(o),atualizarComparativo()};const atualizarEstatisticasOrigem=t=>{const e=["Google Ads","Instagram","Facebook","Outros"],o=t.length,n=document.getElementById("estatisticasOrigem");n.innerHTML=`<h4 class="text-lg font-semibold mb-4">📊 Resumo por Origem</h4><div class="bg-white border rounded-lg p-6"><div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">${e.map(e=>{const n=t.filter(t=>t.origem===e),l=n.length,d=n.filter(t=>t.agendou).length,i=o>0?(l/o*100).toFixed(1):0,a=l>0?(d/l*100).toFixed(1):0;return`<div class="text-center p-4 border rounded-lg"><div class="text-3xl mb-2">${{ "Google Ads":"🔍","Instagram":"📷","Facebook":"📘","Outros":"📱"}[e]}</div><h5 class="font-semibold mb-3">${e}</h5><div class="space-y-2 text-sm"><div class="flex justify-between"><span>Total:</span><b class="text-lg">${l}</b></div><div class="flex justify-between"><span>% do Total:</span><b>${i}%</b></div><div class="flex justify-between"><span>Agendados:</span><b class="text-green-600">${d}</b></div><div class="flex justify-between"><span>Taxa Agend.:</span><b class="text-purple-600">${a}%</b></div></div></div>`}).join("")}</div><div class="mt-6 pt-4 border-t text-center text-lg font-semibold">📈 Total Geral: <span class="text-2xl text-blue-600">${o}</span> leads</div></div>`};const atualizarEstatisticasUnidade=t=>{const e=["Tatuapé","Santana"],o=t.length,n=document.getElementById("estatisticasUnidade");n.innerHTML=`<h4 class="text-lg font-semibold mb-4">🏢 Resumo por Unidade</h4><div class="bg-white border rounded-lg p-6"><div class="grid grid-cols-1 md:grid-cols-2 gap-8">${e.map(e=>{const n=t.filter(t=>t.unidade===e),l=n.length;n.filter(t=>t.agendou).length;const d=o>0?(l/o*100).toFixed(1):0;l>0?(n.filter(t=>t.agendou).length/l*100).toFixed(1):0;const i=n.filter(t=>"Google Ads"===t.origem).length,a=n.filter(t=>"Instagram"===t.origem).length,s=n.filter(t=>"Facebook"===t.origem).length,r=n.filter(t=>"Outros"===t.origem).length;return`<div class="border rounded-lg p-6"><div class="text-center mb-4"><div class="text-3xl mb-2">🏢</div><h5 class="text-xl font-semibold">${e}</h5></div><div class="grid grid-cols-2 gap-4 mb-4"><div class="text-center p-3 bg-gray-50 rounded"><div class="text-2xl font-bold text-blue-600">${l}</div><div class="text-sm">Total</div></div><div class="text-center p-3 bg-gray-50 rounded"><div class="text-2xl font-bold text-green-600">${d}%</div><div class="text-sm">% do Total</div></div></div><div class="border-t pt-4"><h6 class="font-semibold mb-3 text-center">Breakdown</h6><div class="space-y-2 text-sm"><div class="flex justify-between"><span>🔍 Google Ads:</span><b>${i}</b></div><div class="flex justify-between"><span>📷 Instagram:</span><b>${a}</b></div><div class="flex justify-between"><span>📘 Facebook:</span><b>${s}</b></div><div class="flex justify-between"><span>📱 Outros:</span><b>${r}</b></div></div></div></div>`}).join("")}</div></div>`};window.atualizarComparativo=()=>{const t=document.getElementById("mesPeriodo1").value,e=document.getElementById("anoPeriodo1").value,o=document.getElementById("mesPeriodo2").value,n=document.getElementById("anoPeriodo2").value;if(e&&n){const l=`${e}-${t}`,d=`${n}-${o}`,i=leads.filter(t=>t.data.startsWith(l)),a=leads.filter(t=>t.data.startsWith(d)),s=document.getElementById("comparativoMensal"),r=t=>({t:t.length,g:t.filter(t=>"Google Ads"===t.origem).length,i:t.filter(t=>"Instagram"===t.origem).length,f:t.filter(t=>"Facebook"===t.origem).length,o:t.filter(t=>"Outros"===t.origem).length,ag:t.filter(t=>t.agendou).length,ta:t.filter(t=>"Tatuapé"===t.unidade).length,sa:t.filter(t=>"Santana"===t.unidade).length}),c=r(i),u=r(a),m=(t,e)=>0===e?t>0?"+100%":"0%":`${((t-e)/e*100).toFixed(1)}%`,p=(t,e)=>t>e?"text-green-600":t<e?"text-red-600":"text-gray-600",g=(t,e)=>t>e?"📈":t<e?"📉":"➡️",h=`${getNomeMes(t)} ${e}`,b=`${getNomeMes(o)} ${n}`;s.innerHTML=`<div class="col-span-full"><h4 class="text-lg font-semibold mb-6 text-center">📅 Comparativo: ${h} vs ${b}</h4><div class="bg-white border rounded-lg p-6"><div class="grid md:grid-cols-3 gap-6 mb-8"><div class="text-center p-4 bg-blue-50 rounded-lg"><div class="text-3xl font-bold text-blue-600">${c.t}</div><div class="text-sm font-semibold">${h}</div><div class="text-lg font-semibold ${p(c.t,u.t)}">${g(c.t,u.t)} ${m(c.t,u.t)}</div></div><div class="text-center p-4 flex items-center justify-center"><div class="text-3xl font-bold text-gray-400">VS</div></div><div class="text-center p-4 bg-green-50 rounded-lg"><div class="text-3xl font-bold text-green-600">${u.t}</div><div class="text-sm font-semibold">${b}</div><div class="text-sm text-gray-500">Período Base</div></div></div><div class="border-t pt-6"><h5 class="font-semibold text-center mb-6">📊 Detalhamento Completo</h5><div class="grid grid-cols-1 gap-4"><div class="text-center p-3 bg-gray-100 rounded-md grid grid-cols-4 items-center"><div class="font-bold">Métrica</div><div class="font-bold">${h}</div><div class="font-bold">${b}</div><div class="font-bold">Variação</div></div>${Object.keys(c).map(t=>{const e={t:"Total",g:"Google",i:"Instagram",f:"Facebook",o:"Outros",ag:"Agendados",ta:"Tatuapé",sa:"Santana"}[t];return`<div class="text-center p-3 grid grid-cols-4 items-center border-b"><div class="text-left font-medium">${e}</div><div>${c[t]}</div><div>${u[t]}</div><div class="${p(c[t],u[t])}">${m(c[t],u[t])}</div></div>`}).join("")}</div></div></div></div>`}};window.exportarExcel=()=>{if(0===leadsRelatorio.length)return void showCustomAlert("Atenção","Nenhum lead para exportar.");let t="data:text/csv;charset=utf-8,﻿";t+="Data;Nome;Telefone;Unidade;Mensagem;Origem;Agendou;Data Agendamento\n",leadsRelatorio.forEach(e=>{t+=`${formatarData(e.data)};${e.nome};${e.telefone};${e.unidade||""};${e.mensagem||""};${e.origem};${e.agendou?"Sim":"Não"};${formatarData(e.dataAgendamento)}\n`});const e=encodeURI(t),o=document.createElement("a");o.setAttribute("href",e),o.setAttribute("download",`relatorio_leads.csv`),document.body.appendChild(o),o.click(),document.body.removeChild(o)};window.exportarRelatorioConsolidado=()=>{const t=document.getElementById("dataInicioEstatisticas").value,e=document.getElementById("dataFimEstatisticas").value;let o=leads;if(t||e)o=leads.filter(o=>(!t||o.data>=t)&&(!e||o.data<=e));if(0===o.length)return void showCustomAlert("Atenção","Nenhum dado para exportar.");const n=o.length,l=o.filter(t=>t.agendou).length,d=n>0?(l/n*100).toFixed(1)+"%":"0%",i=["Google Ads","Instagram","Facebook","Outros"],a=["Tatuapé","Santana"];let s="﻿";s+="=== RESUMO GERAL DO PERÍODO ===\n",s+=`Período de;${t||"Início"};Até;${e||"Fim"}\n`,s+="Métrica;Valor\n",s+=`Total de Leads;${n}\n`,s+=`Total de Agendados;${l}\n`,s+=`Taxa de Agendamento Geral;${d}\n\n`,s+="=== DESEMPENHO: ORIGEM vs. UNIDADE ===\n",s+=`Origem;${a.join(";")};Total Origem\n`;const r={};a.forEach(t=>r[t]=0),i.forEach(t=>{let e=`${t};`,l=0;a.forEach(d=>{const i=o.filter(e=>e.origem===t&&e.unidade===d).length;e+=`${i};`,l+=i,r[d]+=i}),e+=`${l}\n`,s+=e});let c="Total Unidade;";a.forEach(t=>c+=`${r[t]};`),c+=`${n}\n\n`,s+=c;const u=document.getElementById("mesPeriodo1").value,m=document.getElementById("anoPeriodo1").value,p=`${getNomeMes(u)}/${m}`,g=leads.filter(t=>t.data.startsWith(`${m}-${u}`)),h=document.getElementById("mesPeriodo2").value,b=document.getElementById("anoPeriodo2").value,f=`${getNomeMes(h)}/${b}`,w=leads.filter(t=>t.data.startsWith(`${b}-${h}`)),y=t=>({t:t.length,a:t.filter(t=>t.agendou).length,g:t.filter(t=>"Google Ads"===t.origem).length,i:t.filter(t=>"Instagram"===t.origem).length}),v=y(g),x=y(w),k=(t,e)=>e>0?((t-e)/e*100).toFixed(1)+"%":"N/A";s+="=== ANÁLISE COMPARATIVA ===\n",s+=`Métrica;Período 1 (${p});Período 2 (${f});Variação\n`,s+=`Total Leads;${v.t};${x.t};${k(v.t,x.t)}\n`,s+=`Agendados;${v.a};${x.a};${k(v.a,x.a)}\n`,s+=`Google Ads;${v.g};${x.g};${k(v.g,x.g)}\n`,s+=`Instagram;${v.i};${x.i};${k(v.i,x.i)}\n`;const E=encodeURI("data:text/csv;charset=utf-8,"+s),L=document.createElement("a");L.setAttribute("href",E),L.setAttribute("download",`relatorio_consolidado_${(new Date).toISOString().split("T")[0]}.csv`),document.body.appendChild(L),L.click(),document.body.removeChild(L)};
+
+        // --- INICIALIZAÇÃO DA PÁGINA ---
+        document.getElementById('data').valueAsDate = new Date();
+        document.getElementById('leadForm').addEventListener('submit', adicionarLead);
+        document.getElementById('filtrarDashboardBtn').addEventListener('click', atualizarDashboard);
+    })();
+    </script>
+</body>
+</html>
